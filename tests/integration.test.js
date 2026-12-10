@@ -1,9 +1,30 @@
 // Tes integrasi terhadap MySQL SUNGGUHAN (database khusus tes). Dilewati kecuali RUN_DB_TESTS=1.
 // Jalankan:  npm run test:db
+const fs = require('fs');
+const path = require('path');
 const request = require('supertest');
 
 const aktif = process.env.RUN_DB_TESTS === '1';
 const d = aktif ? describe : describe.skip;
+
+// Pengaman: tes ini MENGHAPUS data, jadi hanya boleh berjalan pada database khusus tes.
+// Diperiksa di awal agar muncul SATU pesan yang jelas (bukan error berulang di tiap tes).
+if (aktif) {
+  if (!fs.existsSync(path.join(process.cwd(), '.env.test'))) {
+    throw new Error(
+      'File .env.test belum ada.\n' +
+      '  1) Salin .env.test.example menjadi .env.test\n' +
+      '  2) Isi DB_USER / DB_PASSWORD, dan pastikan DB_NAME=catatan_keuangan_test (nama harus berakhiran _test)\n' +
+      '  3) Buat database tes dari db/schema.sql (lihat README / panduan)'
+    );
+  }
+  if (!/_test$/.test(process.env.DB_NAME || '')) {
+    throw new Error(
+      `DB_NAME di .env.test adalah "${process.env.DB_NAME || '(kosong)'}", harus berakhiran "_test".\n` +
+      '  Tes ini menghapus data, jadi TIDAK boleh diarahkan ke database asli. Contoh: DB_NAME=catatan_keuangan_test'
+    );
+  }
+}
 
 d('Integrasi API FinFlow (database nyata)', () => {
   let app; let dbp;
@@ -20,14 +41,12 @@ d('Integrasi API FinFlow (database nyata)', () => {
   };
 
   beforeAll(async () => {
-    if (!/_test$/.test(process.env.DB_NAME || '')) {
-      throw new Error('Demi keamanan, DB_NAME untuk tes integrasi harus berakhiran "_test".');
-    }
     app = require('../src/app');
     ({ dbp } = require('../src/config/db'));
   });
 
   afterAll(async () => {
+    if (!dbp) return; // beforeAll gagal sebelum koneksi dibuat
     // Hanya membersihkan data milik user tes ini.
     for (const uid of [idA, idB].filter(Boolean)) {
       const [cat] = await dbp.query('SELECT catatan_id FROM catatan_keuangan WHERE user_id = ?', [uid]);

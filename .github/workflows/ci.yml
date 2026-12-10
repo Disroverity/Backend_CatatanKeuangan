@@ -1,0 +1,24 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      # Tes cepat tanpa database (database di-mock). Tes integrasi (npm run test:db) dijalankan manual.
+      - name: Jalankan tes
+        run: npm test
